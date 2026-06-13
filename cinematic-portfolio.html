@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Cinematic Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400&family=Playfair+Display:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --void: #000;
+  --silver: rgba(255,255,255,0.88);
+  --ghost: rgba(255,255,255,0.45);
+  --whisper: rgba(255,255,255,0.18);
+  --ease-cinema: cubic-bezier(0.16,1,0.3,1);
+}
+
+html, body {
+  background: #000;
+  color: #fff;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 0; background: transparent; }
+
+#app {
+  position: relative;
+}
+
+#canvas-main, #canvas-overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  display: block;
+}
+
+#canvas-overlay {
+  pointer-events: none;
+  z-index: 2;
+}
+
+#canvas-main { z-index: 1; }
+
+#scroll-spacer {
+  position: relative;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* HUD */
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.5s ease;
+}
+
+#hud.visible { opacity: 1; }
+
+#hud-brand {
+  position: absolute;
+  top: 24px;
+  left: 32px;
+  font-weight: 200;
+  font-size: 10px;
+  color: rgba(255,255,255,0.3);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+
+#hud-dots {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.scene-dot {
+  height: 2px;
+  border-radius: 2px;
+  transition: all 0.6s cubic-bezier(0.16,1,0.3,1);
+  background: rgba(255,255,255,0.12);
+  width: 4px;
+}
+
+.scene-dot.active {
+  width: 20px;
+  background: rgba(255,255,255,0.7);
+}
+
+.scene-dot.passed {
+  background: rgba(255,255,255,0.35);
+}
+
+#hud-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255,255,255,0.05);
+}
+
+#hud-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, rgba(255,255,255,0.1), rgba(255,255,255,0.45));
+  transition: width 0.1s linear;
+  box-shadow: 0 0 8px rgba(255,255,255,0.25);
+  width: 0%;
+}
+
+#scroll-hint {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 0.5s ease;
+}
+
+#scroll-hint-label {
+  font-weight: 200;
+  font-size: 10px;
+  color: rgba(255,255,255,0.35);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+
+#scroll-arrow {
+  animation: arrowBounce 1.8s ease-in-out infinite;
+}
+
+#replay-hint {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 200;
+  font-size: 10px;
+  color: rgba(255,255,255,0.3);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+/* Loading screen */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.8s cubic-bezier(0.16,1,0.3,1);
+}
+
+#loading.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#loading-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(18px, 3vw, 26px);
+  color: rgba(255,255,255,0.9);
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+}
+
+#loading-sub {
+  font-weight: 200;
+  font-size: 10px;
+  color: rgba(255,255,255,0.25);
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  margin-bottom: 56px;
+}
+
+#loading-bar-track {
+  width: min(280px, 60vw);
+  height: 1px;
+  background: rgba(255,255,255,0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+#loading-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: rgba(255,255,255,0.7);
+  transition: width 0.3s ease;
+  box-shadow: 0 0 8px rgba(255,255,255,0.5);
+}
+
+#loading-pct {
+  margin-top: 16px;
+  font-weight: 200;
+  font-size: 11px;
+  color: rgba(255,255,255,0.2);
+  letter-spacing: 0.3em;
+}
+
+/* Magnetic CTA */
+#cta-container {
+  position: fixed;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  pointer-events: none;
+}
+
+#cta-container.visible {
+  pointer-events: all;
+  opacity: 1;
+}
+
+#cta-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 200px;
+  height: 56px;
+  border-radius: 4px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.2);
+  cursor: pointer;
+  font-family: 'Inter', system-ui;
+  font-weight: 300;
+  font-size: 13px;
+  letter-spacing: 0.3em;
+  color: rgba(255,255,255,0.88);
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 0 30px rgba(255,255,255,0.05), inset 0 1px 0 rgba(255,255,255,0.1);
+  transform-style: preserve-3d;
+  transition: transform 0.2s ease, box-shadow 0.3s ease;
+  user-select: none;
+}
+
+#cta-btn:hover {
+  background: rgba(255,255,255,0.14);
+  border-color: rgba(255,255,255,0.35);
+  box-shadow: 0 0 40px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.15);
+}
+
+@keyframes arrowBounce {
+  0%, 100% { transform: translateY(0); opacity: 0.4; }
+  50% { transform: translateY(4px); opacity: 0.7; }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@media (max-width: 768px) {
+  #hud-brand { font-size: 8px; left: 16px; }
+  #cta-btn { width: 170px; height: 48px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Scroll spacer -->
+  <div id="scroll-spacer"></div>
+
+  <!-- Canvas layers -->
+  <canvas id="canvas-main"></canvas>
+  <canvas id="canvas-overlay"></canvas>
+
+  <!-- HUD chrome -->
+  <div id="hud">
+    <div id="hud-brand">Cinematic Portfolio</div>
+    <div id="hud-dots">
+      <div class="scene-dot active" data-scene="0"></div>
+      <div class="scene-dot" data-scene="1"></div>
+      <div class="scene-dot" data-scene="2"></div>
+      <div class="scene-dot" data-scene="3"></div>
+    </div>
+    <div id="hud-progress"><div id="hud-progress-bar"></div></div>
+    <div id="scroll-hint">
+      <div id="scroll-hint-label">Scroll</div>
+      <svg id="scroll-arrow" width="16" height="20" viewBox="0 0 16 20" fill="none">
+        <line x1="8" y1="1" x2="8" y2="14" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>
+        <polyline points="3,10 8,16 13,10" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>
+      </svg>
+    </div>
+    <div id="replay-hint">Scroll again to relive.</div>
+  </div>
+
+  <!-- CTA -->
+  <div id="cta-container">
+    <button id="cta-btn">REVISIT &nbsp;→</button>
+  </div>
+
+  <!-- Loading screen -->
+  <div id="loading">
+    <div id="loading-title">A Cinematic Story</div>
+    <div id="loading-sub">Scroll to begin</div>
+    <div id="loading-bar-track"><div id="loading-bar-fill"></div></div>
+    <div id="loading-pct">0</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// SCENE CONFIGURATION
+// ═══════════════════════════════════════════════════════════════
+const SCENES = [
+  {
+    id: 'scene1', folder: 'scene1', frameCount: 150,
+    globalStart: 1, globalEnd: 150,
+    subtitle: 'ACT I',
+    particleColor: [140, 140, 220],
+    glowColor: 'rgba(120,100,200,0.2)',
+    tint: [60, 40, 100, 0.06],
+    texts: [
+      { frame: 20, text: 'She waited.', style: 'italic', size: 42 },
+      { frame: 60, text: 'In silence.', style: 'italic', size: 42 },
+      { frame: 110, text: 'For someone to arrive.', style: 'italic', size: 30 },
+    ],
+  },
+  {
+    id: 'scene2', folder: 'scene2', frameCount: 240,
+    globalStart: 151, globalEnd: 390,
+    subtitle: 'ACT II',
+    particleColor: [255, 190, 80],
+    glowColor: 'rgba(255,160,40,0.2)',
+    tint: [100, 60, 10, 0.06],
+    texts: [
+      { frame: 30, text: 'A signal appeared.', style: 'normal', size: 38 },
+      { frame: 90, text: 'The warrior answered.', style: 'normal', size: 38 },
+      { frame: 180, text: 'The journey begins.', style: 'normal', size: 38 },
+    ],
+  },
+  {
+    id: 'scene3', folder: 'scene3', frameCount: 192,
+    globalStart: 391, globalEnd: 582,
+    subtitle: 'ACT III',
+    particleColor: [40, 160, 255],
+    glowColor: 'rgba(40,160,255,0.2)',
+    tint: [10, 40, 100, 0.08],
+    texts: [
+      { frame: 40, text: 'Preparation begins.', style: 'mono', size: 28 },
+      { frame: 110, text: 'Systems online.', style: 'mono', size: 28 },
+      { frame: 170, text: 'Suit ready.', style: 'mono', size: 42 },
+    ],
+  },
+  {
+    id: 'scene4', folder: 'scene4', frameCount: 192,
+    globalStart: 583, globalEnd: 774,
+    subtitle: 'ACT IV',
+    particleColor: [220, 220, 255],
+    glowColor: 'rgba(255,255,255,0.15)',
+    tint: [255, 255, 255, 0.03],
+    texts: [
+      { frame: 38, text: 'Everything is ready.', style: 'display', size: 40 },
+      { frame: 118, text: 'Revisit the world.', style: 'display', size: 52 },
+    ],
+  },
+];
+
+const TOTAL_FRAMES = 774;
+const SCROLL_PX_PER_FRAME = 9;
+const TOTAL_SCROLL = TOTAL_FRAMES * SCROLL_PX_PER_FRAME;
+const TEXT_FADE = 18;
+const TEXT_HOLD = 28;
+
+// ═══════════════════════════════════════════════════════════════
+// FRAME LOADER — Smart cache, progressive loading
+// ═══════════════════════════════════════════════════════════════
+const FrameLoader = (() => {
+  const cache = new Map();
+  const loading = new Set();
+  const sceneState = new Map();
+
+  function key(sceneId, f) { return `${sceneId}/${f}`; }
+
+  function get(sceneId, f) { return cache.get(key(sceneId, f)) || null; }
+
+  function loadOne(scene, f) {
+    const k = key(scene.id, f);
+    if (cache.has(k)) return Promise.resolve(cache.get(k));
+    if (loading.has(k)) {
+      return new Promise(res => {
+        const id = setInterval(() => {
+          if (cache.has(k)) { clearInterval(id); res(cache.get(k)); }
+        }, 16);
+      });
+    }
+    loading.add(k);
+    return new Promise(res => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        cache.set(k, img);
+        loading.delete(k);
+        const st = sceneState.get(scene.id);
+        if (st) st.loaded++;
+        res(img);
+      };
+      img.onerror = () => { loading.delete(k); res(null); };
+      img.src =
+`../public/${scene.folder}/frame_${
+String(f)
+.padStart(
+4,
+'0'
+)
+}.jpg`
+    });
+  }
+
+  function loadScene(scene, startFrame, onProgress) {
+    if (!sceneState.has(scene.id)) {
+      sceneState.set(scene.id, { loaded: 0, total: scene.frameCount });
+    }
+    // Load start frame immediately
+    const doLoad = loadOne(scene, startFrame);
+
+    // Then fan out
+    const order = [startFrame];
+    let lo = startFrame - 1, hi = startFrame + 1;
+    while (lo >= 1 || hi <= scene.frameCount) {
+      if (hi <= scene.frameCount) { order.push(hi); hi++; }
+      if (lo >= 1) { order.push(lo); lo--; }
+    }
+
+    let idx = 1;
+    const batch = () => {
+      if (idx >= order.length) return;
+      const chunk = order.slice(idx, idx + 6);
+      idx += 6;
+      Promise.allSettled(chunk.map(f => loadOne(scene, f))).then(() => {
+        if (onProgress) {
+          const st = sceneState.get(scene.id);
+          onProgress(st ? st.loaded / st.total : 0);
+        }
+        if (idx < order.length) requestAnimationFrame(batch);
+      });
+    };
+    doLoad.then(() => requestAnimationFrame(batch));
+    return doLoad;
+  }
+
+  function preloadNext(scene) {
+    if (!scene || sceneState.has(scene.id)) return;
+    sceneState.set(scene.id, { loaded: 0, total: scene.frameCount });
+    // Load first 10 frames immediately
+    for (let f = 1; f <= Math.min(10, scene.frameCount); f++) loadOne(scene, f);
+    // Slow load rest
+    let f = 11;
+    const slow = () => {
+      if (f > scene.frameCount) return;
+      for (let i = 0; i < 4 && f <= scene.frameCount; i++, f++) loadOne(scene, f);
+      setTimeout(() => requestAnimationFrame(slow), 80);
+    };
+    setTimeout(() => requestAnimationFrame(slow), 200);
+  }
+
+  function unload(scene) {
+    for (let f = 1; f <= scene.frameCount; f++) {
+      cache.delete(key(scene.id, f));
+      loading.delete(key(scene.id, f));
+    }
+    sceneState.delete(scene.id);
+  }
+
+  function progress(sceneId) {
+    const st = sceneState.get(sceneId);
+    return st ? st.loaded / st.total : 0;
+  }
+
+  return { get, loadOne, loadScene, preloadNext, unload, progress };
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// PARTICLE SYSTEM
+// ═══════════════════════════════════════════════════════════════
+class Particles {
+  constructor(w, h) {
+    this.w = w; this.h = h;
+    this.color = [150, 150, 220];
+    this.vel = 0;
+    this.t = 0;
+    this.ps = Array.from({length: 70}, () => this._make(true));
+  }
+
+  _make(randomY) {
+    return {
+      x: Math.random() * this.w,
+      y: randomY ? Math.random() * this.h : this.h + 5,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: -(Math.random() * 0.35 + 0.08),
+      r: Math.random() * 1.4 + 0.3,
+      op: Math.random() * 0.55 + 0.1,
+      life: Math.random(),
+      maxLife: Math.random() * 0.5 + 0.5,
+      tw: Math.random() * Math.PI * 2,
+      tws: Math.random() * 0.02 + 0.005,
+    };
+  }
+
+  resize(w, h) { this.w = w; this.h = h; this.ps = Array.from({length:70}, () => this._make(true)); }
+  setColor(c) { this.color = c; }
+  setVel(v) { this.vel = v; }
+
+  update() {
+    this.t += 0.016;
+    const vi = Math.abs(this.vel) * 0.008;
+    for (let i = 0; i < this.ps.length; i++) {
+      const p = this.ps[i];
+      p.tw += p.tws;
+      p.life += 0.003;
+      p.y += p.vy - vi * 0.4;
+      p.x += p.vx + Math.sin(this.t * 0.25 + i * 0.3) * 0.04;
+      p.vx += (Math.random() - 0.5) * 0.001;
+      p.vx *= 0.99;
+      if (p.y < -8 || p.life > p.maxLife) Object.assign(p, this._make(false));
+    }
+  }
+
+  draw(ctx) {
+    const [r, g, b] = this.color;
+    for (const p of this.ps) {
+      const tw = Math.sin(p.tw) * 0.28 + 0.72;
+      const lf = p.life < 0.1 ? p.life/0.1 : p.life > 0.85 ? (p.maxLife-p.life)/0.15 : 1;
+      const a = p.op * tw * lf;
+      if (a < 0.01) continue;
+
+      ctx.save();
+      ctx.globalAlpha = a;
+      const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
+      gr.addColorStop(0, `rgba(${r},${g},${b},1)`);
+      gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = a * 0.7;
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SMOOTH SCROLL (inertia without library dependency)
+// ═══════════════════════════════════════════════════════════════
+const Scroller = (() => {
+  let current = 0, target = 0, velocity = 0;
+  let lastY = 0, lastTime = 0;
+  let cb = null;
+  let running = false;
+
+  function ease(t) { return 1 - Math.pow(2, -10 * t); }
+
+  const EASE_FACTOR = 0.09;
+  const MAX_SCROLL = TOTAL_SCROLL;
+
+  function tick(now) {
+    const dt = Math.min((now - lastTime) / 16, 3);
+    lastTime = now;
+
+    const dist = target - current;
+    velocity = dist * EASE_FACTOR;
+    current += velocity;
+
+    if (Math.abs(velocity) > 0.01 || Math.abs(dist) > 0.1) {
+      if (cb) cb(current, velocity);
+      lastY = current;
+    }
+
+    running = requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('wheel', e => {
+    e.preventDefault();
+    target = Math.max(0, Math.min(MAX_SCROLL, target + e.deltaY * 1.1));
+  }, { passive: false });
+
+  window.addEventListener('touchstart', e => {
+    lastY = e.touches[0].clientY;
+  }, { passive: true });
+
+  window.addEventListener('touchmove', e => {
+    const dy = lastY - e.touches[0].clientY;
+    lastY = e.touches[0].clientY;
+    target = Math.max(0, Math.min(MAX_SCROLL, target + dy * 1.8));
+  }, { passive: true });
+
+  function start(onScroll) {
+    cb = onScroll;
+    lastTime = performance.now();
+    running = requestAnimationFrame(tick);
+    if (cb) cb(0, 0);
+  }
+
+  function getTarget() { return target; }
+
+  return { start, getTarget };
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// RENDERER
+// ═══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('canvas-main');
+const overlay = document.getElementById('canvas-overlay');
+const ctx = canvas.getContext('2d', { alpha: false });
+const octx = overlay.getContext('2d');
+
+let W = 0, H = 0, DPR = 1;
+let particles = null;
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  for (const c of [canvas, overlay]) {
+    c.width = W * DPR;
+    c.height = H * DPR;
+    c.style.width = W + 'px';
+    c.style.height = H + 'px';
+  }
+
+  ctx.scale(DPR, DPR);
+  octx.scale(DPR, DPR);
+
+  if (particles) particles.resize(W, H);
+  else particles = new Particles(W, H);
+}
+
+window.addEventListener('resize', () => { resize(); });
+resize();
+
+// Scroll spacer
+document.getElementById('scroll-spacer').style.height = (TOTAL_SCROLL + H) + 'px';
+
+// ═══════════════════════════════════════════════════════════════
+// DRAW HELPERS
+// ═══════════════════════════════════════════════════════════════
+function drawFrame(c, img, blur) {
+  if (!img) return;
+  const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+  const scale = Math.max(W / iw, H / ih);
+  const sw = iw * scale, sh = ih * scale;
+  const sx = (W - sw) / 2, sy = (H - sh) / 2;
+
+  if (blur > 1.5) {
+    c.save();
+    c.globalAlpha = Math.min(blur * 0.05, 0.2);
+    c.filter = `blur(${Math.min(blur * 0.4, 3.5)}px)`;
+    c.drawImage(img, sx, sy - blur * 0.4, sw, sh);
+    c.drawImage(img, sx, sy + blur * 0.4, sw, sh);
+    c.restore();
+  }
+  c.drawImage(img, sx, sy, sw, sh);
+}
+
+function drawVignette(c) {
+  let g = c.createRadialGradient(W/2, H/2, H*0.28, W/2, H/2, H*0.88);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.62)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+
+  let t = c.createLinearGradient(0, 0, 0, H * 0.14);
+  t.addColorStop(0, 'rgba(0,0,0,0.45)');
+  t.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = t;
+  c.fillRect(0, 0, W, H * 0.14);
+
+  let b = c.createLinearGradient(0, H * 0.86, 0, H);
+  b.addColorStop(0, 'rgba(0,0,0,0)');
+  b.addColorStop(1, 'rgba(0,0,0,0.45)');
+  c.fillStyle = b;
+  c.fillRect(0, H * 0.86, W, H * 0.14);
+}
+
+const grainCanvas = document.createElement('canvas');
+const grainCtx = grainCanvas.getContext('2d');
+let lastGrainW = 0, lastGrainH = 0;
+
+function drawGrain(c) {
+  if (grainCanvas.width !== W || grainCanvas.height !== H) {
+    grainCanvas.width = W; grainCanvas.height = H;
+  }
+  const id = grainCtx.createImageData(W, H);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (Math.random() - 0.5) * 80;
+    d[i] = d[i+1] = d[i+2] = 128 + n;
+    d[i+3] = 255;
+  }
+  grainCtx.putImageData(id, 0, 0);
+  c.save();
+  c.globalAlpha = 0.022;
+  c.drawImage(grainCanvas, 0, 0);
+  c.restore();
+}
+
+function getTextOpacity(localFrame, textFrame) {
+  const d = localFrame - textFrame;
+  if (d < 0) return 0;
+  if (d < TEXT_FADE) return d / TEXT_FADE;
+  if (d < TEXT_FADE + TEXT_HOLD) return 1;
+  if (d < TEXT_FADE * 2 + TEXT_HOLD) return 1 - (d - TEXT_FADE - TEXT_HOLD) / TEXT_FADE;
+  return 0;
+}
+
+const FONTS = {
+  italic: (s) => `italic ${s}px 'Playfair Display', Georgia, serif`,
+  normal: (s) => `300 ${s}px 'Inter', system-ui, sans-serif`,
+  mono:   (s) => `400 ${s}px 'SF Mono', 'Fira Code', monospace`,
+  display:(s) => `400 ${s}px 'Playfair Display', Georgia, serif`,
+};
+
+function drawText(c, text, opacity, style, size) {
+  if (opacity < 0.01) return;
+  const float = (1 - opacity) * 10;
+  c.save();
+  c.globalAlpha = opacity;
+  c.font = (FONTS[style] || FONTS.normal)(size);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+
+  const x = W / 2;
+  const y = H * 0.72 + float;
+
+  // Shadow glow
+  c.shadowColor = 'rgba(0,0,0,0.95)';
+  c.shadowBlur = 28;
+  c.fillStyle = `rgba(255,255,255,${opacity})`;
+  c.fillText(text, x, y);
+  c.restore();
+}
+
+function drawSceneLabel(c, scene) {
+  c.save();
+  c.globalAlpha = 0.28;
+  c.font = '200 9px Inter, system-ui';
+  c.textAlign = 'right';
+  c.textBaseline = 'top';
+  c.fillStyle = 'rgba(255,255,255,0.7)';
+  c.fillText(scene.subtitle, W - 30, 26);
+  c.restore();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let globalFrame = 1;
+let scrollVel = 0;
+let currentSceneIdx = 0;
+let lastGoodImg = null;
+let crossfade = { active: false, from: null, to: null, progress: 0 };
+let ctaVisible = false;
+let isLoaded = false;
+
+function getSceneByFrame(gf) {
+  return SCENES.find(s => gf >= s.globalStart && gf <= s.globalEnd) || SCENES[0];
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAIN RENDER LOOP
+// ═══════════════════════════════════════════════════════════════
+let prevScene = null;
+
+function render() {
+  const scene = getSceneByFrame(globalFrame);
+  const localFrame = globalFrame - scene.globalStart + 1;
+
+  // ── Main canvas ──
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  const img = FrameLoader.get(scene.id, localFrame);
+
+  if (img) {
+    lastGoodImg = img;
+
+    if (crossfade.active) {
+      crossfade.progress = Math.min(crossfade.progress + 0.04, 1);
+      ctx.globalAlpha = 1 - crossfade.progress;
+      drawFrame(ctx, crossfade.from, 0);
+      ctx.globalAlpha = crossfade.progress;
+      drawFrame(ctx, img, Math.abs(scrollVel) * 0.25);
+      ctx.globalAlpha = 1;
+      if (crossfade.progress >= 1) crossfade.active = false;
+    } else {
+      drawFrame(ctx, img, Math.abs(scrollVel) * 0.25);
+    }
+  } else if (lastGoodImg) {
+    drawFrame(ctx, lastGoodImg, 0);
+  }
+
+  // Color grade tint
+  const [tr, tg, tb, ta] = scene.tint;
+  ctx.fillStyle = `rgba(${tr},${tg},${tb},${ta})`;
+  ctx.fillRect(0, 0, W, H);
+
+  drawVignette(ctx);
+  drawGrain(ctx);
+
+  // ── Overlay canvas ──
+  octx.clearRect(0, 0, W, H);
+
+  particles.setColor(scene.particleColor);
+  particles.setVel(scrollVel);
+  particles.update();
+  particles.draw(octx);
+
+  // Texts
+  for (const t of scene.texts) {
+    const op = getTextOpacity(localFrame, t.frame);
+    if (op > 0) drawText(octx, t.text, op, t.style, t.size);
+  }
+
+  // Scene label
+  drawSceneLabel(octx, scene);
+
+  // Scene transition detection
+  const newSceneIdx = SCENES.indexOf(scene);
+  if (newSceneIdx !== currentSceneIdx) {
+    const oldScene = SCENES[currentSceneIdx];
+    currentSceneIdx = newSceneIdx;
+
+    // Start crossfade
+    crossfade.active = true;
+    crossfade.from = lastGoodImg;
+    crossfade.progress = 0;
+
+    // Preload next scene
+    if (newSceneIdx + 1 < SCENES.length) {
+      FrameLoader.preloadNext(SCENES[newSceneIdx + 1]);
+    }
+
+    // Unload previous after delay
+    if (oldScene) setTimeout(() => FrameLoader.unload(oldScene), 4000);
+
+    // Update HUD dots
+    updateHUDDots(newSceneIdx);
+  }
+
+  // Preload ahead
+  for (let ahead = 0; ahead <= 10; ahead++) {
+    const f = Math.min(localFrame + ahead, scene.frameCount);
+    FrameLoader.loadOne(scene, f);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HUD UPDATES
+// ═══════════════════════════════════════════════════════════════
+function updateHUDDots(activeIdx) {
+  document.querySelectorAll('.scene-dot').forEach((dot, i) => {
+    dot.className = 'scene-dot' + (i === activeIdx ? ' active' : i < activeIdx ? ' passed' : '');
+  });
+}
+
+const scrollHint = document.getElementById('scroll-hint');
+const replayHint = document.getElementById('replay-hint');
+const progressBar = document.getElementById('hud-progress-bar');
+const ctaContainer = document.getElementById('cta-container');
+const hud = document.getElementById('hud');
+
+function updateHUD() {
+  const pct = (globalFrame / TOTAL_FRAMES) * 100;
+  progressBar.style.width = pct + '%';
+
+  // Scroll hint fades out
+  const hintOp = Math.max(0, 1 - globalFrame / 12);
+  scrollHint.style.opacity = hintOp;
+
+  // Replay hint fades in at end
+  if (globalFrame > 762) {
+    replayHint.style.opacity = Math.min(1, (globalFrame - 762) / 8);
+  } else {
+    replayHint.style.opacity = 0;
+  }
+
+  // CTA on scene4 near end
+  const scene = getSceneByFrame(globalFrame);
+  if (scene.id === 'scene4') {
+    const localFrame = globalFrame - scene.globalStart + 1;
+    if (localFrame > 158 && !ctaVisible) {
+      ctaVisible = true;
+      ctaContainer.classList.add('visible');
+    } else if (localFrame <= 158 && ctaVisible) {
+      ctaVisible = false;
+      ctaContainer.classList.remove('visible');
+    }
+  } else if (ctaVisible) {
+    ctaVisible = false;
+    ctaContainer.classList.remove('visible');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LOADING SCREEN
+// ═══════════════════════════════════════════════════════════════
+const loadingEl = document.getElementById('loading');
+const loadingBar = document.getElementById('loading-bar-fill');
+const loadingPct = document.getElementById('loading-pct');
+
+function updateLoading(p) {
+  const pct = Math.round(p * 100);
+  loadingBar.style.width = pct + '%';
+  loadingPct.textContent = pct;
+
+  if (p >= 1 && !isLoaded) {
+    isLoaded = true;
+    setTimeout(() => {
+      loadingEl.classList.add('hidden');
+      hud.classList.add('visible');
+      setTimeout(() => { loadingEl.style.display = 'none'; }, 900);
+    }, 500);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FRAME INTERPOLATION
+// ═══════════════════════════════════════════════════════════════
+let targetFrame = 1;
+let currentFrameF = 1;
+
+function mainLoop(now) {
+  // Smooth frame interpolation
+  const delta = (targetFrame - currentFrameF) * 0.11;
+  currentFrameF += delta;
+
+  const fi = Math.max(1, Math.min(TOTAL_FRAMES, Math.round(currentFrameF)));
+  if (fi !== globalFrame) {
+    globalFrame = fi;
+  }
+
+  render();
+  updateHUD();
+
+  requestAnimationFrame(mainLoop);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAGNETIC CTA HOVER EFFECT
+// ═══════════════════════════════════════════════════════════════
+const ctaBtn = document.getElementById('cta-btn');
+
+ctaBtn.addEventListener('mousemove', e => {
+  const r = ctaBtn.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const dx = (e.clientX - cx) * 0.22;
+  const dy = (e.clientY - cy) * 0.22;
+  ctaBtn.style.transform = `translate(${dx}px, ${dy}px)`;
+});
+
+ctaBtn.addEventListener('mouseleave', () => {
+  ctaBtn.style.transform = '';
+});
+
+ctaBtn.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+Scroller.start((scrollY, vel) => {
+  scrollVel = vel;
+  targetFrame = Math.max(1, Math.min(TOTAL_FRAMES, 1 + scrollY / SCROLL_PX_PER_FRAME));
+});
+
+// Load scene 1
+FrameLoader.loadScene(SCENES[0], 1, (p) => {
+  updateLoading(p);
+
+  // After 50% loaded, preload scene 2
+  if (p > 0.45) {
+    FrameLoader.preloadNext(SCENES[1]);
+  }
+});
+
+requestAnimationFrame(mainLoop);
+</script>
+</body>
+</html>
