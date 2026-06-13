@@ -429,14 +429,7 @@ const FrameLoader = (() => {
         res(img);
       };
       img.onerror = () => { loading.delete(k); res(null); };
-      img.src =
-`../public/${scene.folder}/frame_${
-String(f)
-.padStart(
-4,
-'0'
-)
-}.jpg`
+      img.src = `/${scene.folder}/frame_${String(f).padStart(4,'0')}.jpg`;
     });
   }
 
